@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Brio | Agenda de Crecimiento</title>
+    <link rel="stylesheet" href="shared.css">
+    <script src="puppyDb.js"></script>
+    <script src="shared.js"></script>
+
+
+    <style>
+        .section-subtitle {
+            font-size: 1.2rem;
+            margin-bottom: 1rem;
+            color: var(--secondary);
+            font-weight: 700;
+            font-family: 'Playfair Display', serif;
+        }
+
+        .agenda-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+            gap: 1rem;
+            margin-bottom: 2.5rem;
+        }
+
+        .month-card {
+            background: white;
+            border-radius: 18px;
+            overflow: hidden;
+            box-shadow: var(--shadow);
+            border: 1px solid rgba(0, 0, 0, 0.03);
+            transition: transform 0.3s ease;
+            cursor: pointer;
+        }
+
+        .month-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 30px rgba(0, 0, 0, 0.1);
+        }
+
+        .card-preview {
+            height: 90px;
+            background: #f9f9f9;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .card-preview img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .card-preview .placeholder {
+            font-size: 1.5rem;
+            opacity: 0.3;
+        }
+
+        .month-info {
+            padding: 0.6rem;
+            text-align: center;
+        }
+
+        .month-info h3 {
+            font-size: 0.8rem;
+            color: var(--secondary);
+            margin: 0;
+        }
+
+        /* Detail Modal Styles */
+        #detail-modal .modal-card {
+            max-width: 600px;
+            width: 95%;
+            padding: 2rem;
+        }
+
+        .detail-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1rem;
+            margin-top: 1.5rem;
+        }
+
+        .detail-slot {
+            background: #fcfaf7;
+            border: 1px dashed #e0d5c0;
+            border-radius: 15px;
+            padding: 1rem;
+            text-align: center;
+            cursor: pointer;
+            transition: var(--transition);
+            position: relative;
+            min-height: 120px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .detail-slot:hover {
+            border-color: var(--primary);
+            background: var(--accent);
+        }
+
+        .detail-slot img {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            border-radius: 14px;
+        }
+
+        .detail-slot span {
+            font-size: 0.7rem;
+            font-weight: 700;
+            color: var(--secondary);
+            z-index: 1;
+        }
+
+        .detail-slot.group-slot {
+            grid-column: 1 / -1;
+            min-height: 150px;
+        }
+    </style>
+</head>
+
+<body>
+    <main class="container">
+        <header class="page-header" style="text-align: left; margin-bottom: 2rem;">
+            <h1 style="font-size: 1.8rem; font-family: 'Playfair Display', serif;">Agenda de Crecimiento</h1>
+            <p style="font-size: 0.85rem; color: var(--text-light);">Captura cada etapa de tu mejor amigo.</p>
+        </header>
+
+        <section class="agenda-section">
+            <h2 class="section-subtitle">El Primer Año</h2>
+            <div class="agenda-grid" id="monthly-grid"></div>
+        </section>
+
+        <section class="agenda-section">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                <h2 class="section-subtitle" style="margin: 0;">Madurez</h2>
+                <button class="btn-main" onclick="addYear()" style="padding: 0.4rem 0.8rem; font-size: 0.7rem;">+ Añadir
+                    Año</button>
+            </div>
+            <div class="agenda-grid" id="yearly-grid"></div>
+        </section>
+    </main>
+
+    <!-- Detailed View Modal -->
+    <div id="detail-modal" class="modal hidden"
+        style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 2000; display: none; align-items: center; justify-content: center; backdrop-filter: blur(5px);">
+        <div class="modal-card" style="background: white; border-radius: 30px; position: relative;">
+            <button class="close-modal" onclick="closeDetail()"
+                style="position: absolute; top: 1.5rem; right: 1.5rem; background: none; border: none; font-size: 1.5rem; cursor: pointer;">&times;</button>
+            <h2 id="modal-title" style="font-family: 'Playfair Display', serif; color: var(--secondary);">Detalle del
+                Recuerdo</h2>
+            <p style="font-size: 0.8rem; color: var(--text-light);">Completa las fotos para este periodo.</p>
+
+            <div class="detail-grid" id="detail-slots">
+                <!-- Slots injected dynamically -->
+            </div>
+        </div>
+    </div>
+
+    <input type="file" id="agenda-upload-input" accept="image/*" class="hidden">
+
+    <script type="module">
+        import { auth, db, ref, get, update, onValue } from './firebase-config.js';
+
+        const urlParams = new URLSearchParams(window.location.search);
+        const puppyId = urlParams.get('id');
+        let currentSlotInfo = null; // { key, subtype }
+        let currentUser = null;
+        let puppyData = null;
+        let memberNames = {};
+
+        // --- Render Logic ---
+
+        const renderAgenda = (puppyAgenda) => {
+            const mGrid = document.getElementById('monthly-grid');
+            const yGrid = document.getElementById('yearly-grid');
+
+            mGrid.innerHTML = '';
+            for (let i = 1; i <= 12; i++) {
+                mGrid.appendChild(createCard('Mes', i, puppyAgenda[`m${i}`]));
+            }
+
+            yGrid.innerHTML = '';
+            const yearlyCount = puppyAgenda.yearlyCount || 5;
+            for (let i = 1; i <= yearlyCount; i++) {
+                yGrid.appendChild(createCard('Año', i, puppyAgenda[`y${i}`]));
+            }
+        };
+
+        const createCard = (label, val, data) => {
+            const card = document.createElement('div');
+            card.className = 'month-card';
+            const mainPhoto = data?.puppy || ''; // Puppy photo is the main one
+
+            card.innerHTML = `
+                <div class="card-preview">
+                    ${mainPhoto ? `<img src="${mainPhoto}">` : `<div class="placeholder">🐾</div>`}
+                </div>
+                <div class="month-info">
+                    <h3>${label} ${val}</h3>
+                </div>
+            `;
+            card.onclick = () => openDetail(label, val);
+            return card;
+        };
+
+        // --- Detail View Logic ---
+
+        window.openDetail = async (label, val) => {
+            const modal = document.getElementById('detail-modal');
+            const title = document.getElementById('modal-title');
+            const slotsContainer = document.getElementById('detail-slots');
+
+            const key = `${label === 'Mes' ? 'm' : 'y'}${val}`;
+            title.textContent = `${label} ${val}`;
+            slotsContainer.innerHTML = 'Cargando fotos...';
+
+            modal.style.display = 'flex';
+            modal.classList.remove('hidden');
+
+            // Fetch current state for this month/year
+            const agendaRef = ref(db, `agendas/${puppyId}/${key}`);
+            const snapshot = await get(agendaRef);
+            const data = snapshot.val() || {};
+
+            slotsContainer.innerHTML = '';
+
+            // 1. Puppy Slot
+            slotsContainer.appendChild(createDetailSlot('Puppy', 'puppy', data.puppy, key));
+
+            // 2. Member Slots
+            const memberUids = Object.keys(puppyData?.authorizedUsers || {});
+            for (let uid of memberUids) {
+                const isMe = uid === currentUser.uid;
+                const name = isMe ? 'Mí' : (memberNames[uid] || 'Miembro');
+                const label = isMe ? 'Conmigo' : `Con ${name}`;
+                slotsContainer.appendChild(createDetailSlot(label, `member_${uid}`, data[`member_${uid}`], key));
+            }
+
+            // 3. Group Slot
+            slotsContainer.appendChild(createDetailSlot('Todos Juntos', 'group', data.group, key, true));
+        };
+
+        const createDetailSlot = (label, subtype, photo, key, isGroup = false) => {
+            const slot = document.createElement('div');
+            slot.className = `detail-slot ${isGroup ? 'group-slot' : ''}`;
+            slot.innerHTML = `
+                ${photo ? `<img src="${photo}">` : ''}
+                <span>${photo ? '' : label}</span>
+                ${photo ? '' : '<div style="font-size: 1.2rem; margin-bottom: 0.3rem;">📸</div>'}
+            `;
+            slot.onclick = () => triggerUpload(key, subtype);
+            return slot;
+        };
+
+        window.closeDetail = () => {
+            const modal = document.getElementById('detail-modal');
+            modal.style.display = 'none';
+            modal.classList.add('hidden');
+        };
+
+        // --- Upload Logic ---
+
+        window.triggerUpload = (key, subtype) => {
+            currentSlotInfo = { key, subtype };
+            document.getElementById('agenda-upload-input').click();
+        };
+
+        document.getElementById('agenda-upload-input').onchange = (e) => {
+            const file = e.target.files[0];
+            if (file && currentSlotInfo) {
+                const reader = new FileReader();
+                reader.onload = async (event) => {
+                    const base64 = event.target.result;
+                    const updates = {};
+                    updates[`agendas/${puppyId}/${currentSlotInfo.key}/${currentSlotInfo.subtype}`] = base64;
+
+                    try {
+                        await update(ref(db), updates);
+                        // Refresh the detailed view
+                        const [typeLabel, valStr] = currentSlotInfo.key.startsWith('m')
+                            ? ['Mes', currentSlotInfo.key.substring(1)]
+                            : ['Año', currentSlotInfo.key.substring(1)];
+                        openDetail(typeLabel, parseInt(valStr));
+                    } catch (err) {
+                        alert("Error al subir foto.");
+                    }
+                };
+                reader.readAsDataURL(file);
+            }
+        };
+
+        window.addYear = async () => {
+            if (!puppyId) return;
+            const agendaRef = ref(db, `agendas/${puppyId}`);
+            const snapshot = await get(agendaRef);
+            let currentCount = 5;
+            if (snapshot.exists()) {
+                currentCount = snapshot.val().yearlyCount || 5;
+            }
+            await update(agendaRef, { yearlyCount: currentCount + 1 });
+        };
+
+        // --- Initialization ---
+
+        auth.onAuthStateChanged(async (user) => {
+            if (user && puppyId) {
+                currentUser = user;
+
+                // Load all member names first
+                const puppyRef = ref(db, `puppies/${puppyId}`);
+                onValue(puppyRef, async (snap) => {
+                    puppyData = snap.val();
+                    if (puppyData) {
+                        document.dispatchEvent(new CustomEvent('puppyDataLoaded', {
+                            detail: {
+                                name: puppyData.name,
+                                ownerId: puppyData.ownerId,
+                                puppyId: puppyId,
+                                currentUid: user.uid
+                            }
+                        }));
+
+                        // Prefetch names
+                        const uids = Object.keys(puppyData.authorizedUsers || {});
+                        for (let uid of uids) {
+                            if (!memberNames[uid]) {
+                                const uSnap = await get(ref(db, `users/${uid}`));
+                                if (uSnap.exists()) memberNames[uid] = uSnap.val().displayName;
+                            }
+                        }
+                    }
+                });
+
+                // Listen to agenda changes
+                const agendaRef = ref(db, `agendas/${puppyId}`);
+                onValue(agendaRef, (snapshot) => {
+                    renderAgenda(snapshot.val() || {});
+                });
+
+            } else if (!user) {
+                window.location.href = 'index.html';
+            }
+        });
+
+    </script>
+</body>
+
+</html>

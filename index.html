@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Brio | Bienvenido</title>
+    <link rel="stylesheet" href="shared.css">
+    <link rel="stylesheet" href="landing.css">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600&family=Playfair+Display:ital,wght@0,700;1,400&display=swap"
+        rel="stylesheet">
+    <style>
+        body.login-page {
+            background: var(--accent);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        .login-card {
+            background: white;
+            padding: 3rem 2rem;
+            border-radius: 40px;
+            box-shadow: 0 40px 100px rgba(188, 147, 86, 0.2);
+            max-width: 450px;
+            width: 90%;
+            text-align: center;
+            position: relative;
+            z-index: 10;
+        }
+
+        .login-card .logo {
+            font-size: 3.5rem;
+            margin-bottom: 1rem;
+        }
+
+        .login-card h1 {
+            font-size: 2rem;
+            color: var(--secondary);
+            margin-bottom: 0.5rem;
+        }
+
+        .login-card p {
+            color: var(--text-light);
+            font-size: 0.9rem;
+            margin-bottom: 2.5rem;
+            line-height: 1.5;
+        }
+
+        .btn-google {
+            background: white;
+            color: var(--secondary);
+            border: 2px solid #eee;
+            padding: 1rem 1.5rem;
+            border-radius: 15px;
+            font-weight: 600;
+            font-size: 1rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            width: 100%;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+        }
+
+        .btn-google:hover {
+            border-color: var(--primary);
+            background: var(--accent);
+            transform: translateY(-2px);
+        }
+
+        .btn-google img {
+            width: 24px;
+        }
+
+        /* Decorative blobs */
+        .blob {
+            position: absolute;
+            z-index: 1;
+            filter: blur(80px);
+            border-radius: 50%;
+            opacity: 0.5;
+        }
+
+        .blob-1 {
+            width: 300px;
+            height: 300px;
+            background: var(--primary);
+            top: -100px;
+            right: -100px;
+        }
+
+        .blob-2 {
+            width: 300px;
+            height: 300px;
+            background: var(--secondary);
+            bottom: -100px;
+            left: -100px;
+        }
+    </style>
+</head>
+
+<body class="login-page">
+    <div class="blob blob-1"></div>
+    <div class="blob blob-2"></div>
+
+
+    <main class="login-card">
+        <div class="logo">Brio<span>.</span></div>
+        <h1>Comienza tu historia</h1>
+        <p>Conecta con tu cachorro y organiza su crecimiento paso a paso. Únete a la comunidad de familias Brio.</p>
+
+        <div id="auth-status" class="auth-status hidden">
+            Verificando sesión...
+        </div>
+
+        <!-- Google Login (Web Only) -->
+        <div id="google-auth-container">
+            <button class="btn-google" id="login-btn">
+                <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="Google Logo">
+                Continuar con Google
+            </button>
+            <div class="auth-divider">
+                <div class="line"></div>
+                <span>o</span>
+                <div class="line"></div>
+            </div>
+        </div>
+
+        <!-- Email/Password Auth Container -->
+        <div id="email-auth-container">
+            <!-- Signup Form (Shown First Now) -->
+            <form id="email-signup-form" class="email-form">
+                <input type="email" id="signup-email" placeholder="Correo electrónico" required class="input-auth">
+                <input type="password" id="signup-password" placeholder="Contraseña" required class="input-auth">
+                <input type="password" id="signup-password-confirm" placeholder="Repetir contraseña" required
+                    class="input-auth">
+                <button type="submit" class="btn-main w-full rounded-15" id="signup-submit-btn">
+                    Registrarme
+                </button>
+                <p class="mt-05 font-sm">
+                    ¿Ya tienes cuenta? <a href="#" id="toggle-login" class="toggle-link">Inicia sesión</a>
+                </p>
+            </form>
+
+            <!-- Login Form (Hidden by default) -->
+            <form id="email-login-form" class="email-form hidden">
+                <input type="email" id="login-email" placeholder="Correo electrónico" required class="input-auth">
+                <input type="password" id="login-password" placeholder="Contraseña" required class="input-auth">
+                <button type="submit" class="btn-main w-full rounded-15" id="email-submit-btn">
+                    Iniciar Sesión
+                </button>
+                <p class="mt-05 font-sm">
+                    ¿No tienes cuenta? <a href="#" id="toggle-signup" class="toggle-link">Regístrate</a>
+                </p>
+            </form>
+        </div>
+
+        <div class="mt-2 text-xs text-light">
+            Al continuar, aceptas nuestros términos de servicio.
+        </div>
+    </main>
+
+
+    <!-- Custom Name Prompt Modal -->
+    <div id="name-modal" class="modal-overlay">
+        <div class="name-prompt-card">
+            <div class="logo">Brio<span>.</span></div>
+            <h2>¿Cómo te llamas?</h2>
+            <p>Tu nombre aparecerá en la
+                agenda cuando compartas recuerdos con tu cachorro.</p>
+
+            <input type="text" id="user-display-name" placeholder="Tu nombre" class="input-auth">
+
+            <button class="btn-main" id="save-name-btn">Comenzar aventura</button>
+        </div>
+    </div>
+
+    <script type="module">
+        import { auth, db, googleProvider, signInWithPopup, signInWithEmailAndPassword, createUserWithEmailAndPassword, ref, get, set } from './firebase-config.js';
+
+        const loginBtn = document.getElementById('login-btn');
+        const authStatus = document.getElementById('auth-status');
+        const nameModal = document.getElementById('name-modal');
+        const saveNameBtn = document.getElementById('save-name-btn');
+        const nameInput = document.getElementById('user-display-name');
+
+        // Containers and Forms
+        const googleAuthContainer = document.getElementById('google-auth-container');
+        const emailAuthContainer = document.getElementById('email-auth-container');
+        const loginForm = document.getElementById('email-login-form');
+        const signupForm = document.getElementById('email-signup-form');
+        const toggleSignup = document.getElementById('toggle-signup');
+        const toggleLogin = document.getElementById('toggle-login');
+
+        let pendingUser = null;
+
+        // --- Median Detection Logic ---
+        function isMedianApp() {
+            // Check for window.median or user agent containing "median" or "gonative"
+            const ua = navigator.userAgent.toLowerCase();
+            return (typeof window.median !== 'undefined') || ua.includes('median') || ua.includes('gonative');
+        }
+
+        function applyMedianUI() {
+            if (isMedianApp()) {
+                console.log("Median App detected. Hiding Google Social Login.");
+                googleAuthContainer.style.display = 'none';
+            }
+        }
+
+        // Initialize UI
+        applyMedianUI();
+
+        // --- Form Toggling ---
+        toggleSignup.onclick = (e) => {
+            e.preventDefault();
+            loginForm.classList.add('hidden');
+            signupForm.classList.remove('hidden');
+        };
+
+        toggleLogin.onclick = (e) => {
+            e.preventDefault();
+            signupForm.classList.add('hidden');
+            loginForm.classList.remove('hidden');
+        };
+
+        // Check auth state
+        auth.onAuthStateChanged(async (user) => {
+            if (user) {
+                try {
+                    authStatus.textContent = 'Verificando sesión...';
+                    authStatus.style.display = 'block';
+                    googleAuthContainer.style.display = 'none';
+                    emailAuthContainer.style.display = 'none';
+
+                    const userRef = ref(db, `users/${user.uid}`);
+                    const snapshot = await get(userRef);
+                    if (snapshot.exists() && snapshot.val().displayName) {
+                        window.location.href = 'mydogs.html';
+                    } else {
+                        showNamePrompt(user);
+                    }
+                } catch (err) {
+                    console.error("Auth check error:", err);
+                    authStatus.style.display = 'none';
+                    if (!isMedianApp()) googleAuthContainer.style.display = 'block';
+                    emailAuthContainer.style.display = 'block';
+                }
+            }
+        });
+
+        // --- Google Login (Web) ---
+        loginBtn.onclick = async () => {
+            try {
+                loginBtn.disabled = true;
+                loginBtn.innerHTML = 'Conectando...';
+                const result = await signInWithPopup(auth, googleProvider);
+                // Auth state observer will handle the rest
+            } catch (error) {
+                console.error("Login error:", error);
+                alert("Error al iniciar sesión: " + error.message);
+                loginBtn.disabled = false;
+                loginBtn.innerHTML = `<img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="Google Logo"> Continuar con Google`;
+            }
+        };
+
+        // --- Email Login ---
+        loginForm.onsubmit = async (e) => {
+            e.preventDefault();
+            const email = document.getElementById('login-email').value;
+            const pass = document.getElementById('login-password').value;
+            const submitBtn = document.getElementById('email-submit-btn');
+
+            try {
+                submitBtn.disabled = true;
+                submitBtn.textContent = 'Iniciando sesión...';
+                await signInWithEmailAndPassword(auth, email, pass);
+            } catch (error) {
+                console.error("Email login error:", error);
+                alert("Error al iniciar sesión: " + error.message);
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Iniciar Sesión';
+            }
+        };
+
+        // --- Email Signup ---
+        signupForm.onsubmit = async (e) => {
+            e.preventDefault();
+            const email = document.getElementById('signup-email').value;
+            const pass = document.getElementById('signup-password').value;
+            const passConfirm = document.getElementById('signup-password-confirm').value;
+            const submitBtn = document.getElementById('signup-submit-btn');
+
+            if (pass !== passConfirm) {
+                alert("Las contraseñas no coinciden.");
+                return;
+            }
+
+            try {
+                submitBtn.disabled = true;
+                submitBtn.textContent = 'Creando cuenta...';
+                await createUserWithEmailAndPassword(auth, email, pass);
+            } catch (error) {
+                console.error("Email signup error:", error);
+                alert("Error al crear cuenta: " + error.message);
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Registrarse';
+            }
+        };
+
+        function showNamePrompt(user) {
+            authStatus.style.display = 'none';
+            pendingUser = user;
+            nameModal.classList.remove('hidden');
+            nameModal.style.display = 'flex';
+            nameInput.focus();
+        }
+
+        saveNameBtn.onclick = async () => {
+            const name = nameInput.value.trim();
+            if (name && pendingUser) {
+                saveNameBtn.disabled = true;
+                saveNameBtn.textContent = 'Guardando...';
+                try {
+                    await set(ref(db, `users/${pendingUser.uid}`), {
+                        displayName: name,
+                        email: pendingUser.email || '',
+                        photoURL: pendingUser.photoURL || '',
+                        uid: pendingUser.uid
+                    });
+                    window.location.href = 'mydogs.html';
+                } catch (err) {
+                    alert("Error al guardar nombre: " + err.message);
+                    saveNameBtn.disabled = false;
+                    saveNameBtn.textContent = 'Comenzar aventura';
+                }
+            } else {
+                nameInput.style.borderColor = 'var(--primary)';
+                setTimeout(() => nameInput.style.borderColor = '#eee', 1000);
+            }
+        };
+
+        nameInput.onkeypress = (e) => {
+            if (e.key === 'Enter') saveNameBtn.click();
+        };
+    </script>
+
+</body>
+
+</html>
